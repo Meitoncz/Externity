@@ -93,7 +93,7 @@ Poznámka k měření: aktuální headroom se v procesu aktualizuje jen při bě
 
 5. **[M] Sytost přes profil ruší HDR video.** S profilem, jehož primární barvy byly posunuté o 5 % a víc, WebKit hlásil `dynamic-range: high` i `color-gamut: p3` jako false a uživateli přestalo fungovat HDR na YouTube v Safari. Do 1 % a s původním profilem je obojí true. Výpočtem vychází hranice `CGColorSpace.isWideGamutRGB` na ploše 93,5 % P3, tedy posunu asi 3,2 %. Odstranění nebo změna `chad` nepomohly, tag `cicp` naopak sytost zrušil. Rozsah v aplikaci je proto 0 až 3 %. Maximální jas 2600 nitů HDR detekci nevadí.
 
-6. **[M] Sytost přes barevnou tabulku, otevřené.** Profil s původními primárními barvami P3 a zesycením v tabulkách `mAB`/`mBA` dá v SDR stejné hodnoty jako maticový profil (20 %: červená 0,800/0,302/0,302 → 0,851/0,188/0,188, šedá beze změny) a WebKit dál hlásí `dynamic-range: high`, zatímco maticový profil se stejnou sytostí ne. Uživatel ale během testu viděl, že bílá v jednu chvíli zežloutla. U kterého profilu, zatím nevíme. HDR snímek (`screencapture -H`) to neukáže, protože vyšel u všech profilů stejně. Do aplikace proto tabulka nepatří, dokud ji neověří pohled na displej.
+6. **[M] Sytost přes barevnou tabulku, zamítnuto.** Profil s původními primárními barvami P3 a zesycením v tabulkách `mAB`/`mBA` dá v SDR stejné hodnoty jako maticový profil (20 %: červená 0,800/0,302/0,302 → 0,851/0,188/0,188, šedá beze změny) a WebKit dál hlásí `dynamic-range: high`, zatímco maticový profil se stejnou sytostí ne. V očíslovaném testu, při kterém uživatel nevěděl, co které číslo znamená, ale bílá zežloutla u obou profilů s tabulkou, i s nulovou sytostí. U Display P3 a maticového profilu ne. Příčinu neznáme. HDR snímek (`screencapture -H`) to neukáže, protože vyšel u všech profilů stejně.
 
 ## Rozhodnutí
 
@@ -101,6 +101,7 @@ Poznámka k měření: aktuální headroom se v procesu aktualizuje jen při bě
 - Hlášené maximum není strop: uživatelova TV hlásí 1387 nitů, ale podle něj s dynamickým mapováním zobrazí až 3000. Maximální jas jde proto nastavit do 4000 nitů i zadat číslem.
 - Testovací TV je TCL 55Q7C. Uživatel s dynamickým mapováním tónů přestává rozlišovat čtverce kolem 2700 nitů, výrobce uvádí 2600.
 - Ikona: `design/icon/02-range.icon`.
+- Sytost v aplikaci zůstává v rozsahu 0 až 3 %. Maticový profil s 20 % se uživateli líbil nejvíc, ale vypíná HDR v Safari. Výraznější sytost se proto nastavuje přímo na displeji.
 
 ## Otevřené otázky
 
