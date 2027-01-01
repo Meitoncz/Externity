@@ -31,7 +31,7 @@ final class AppModel {
         if selected == nil { selection = displays.first?.id }
         for display in displays {
             do { records[display.id] = try CalibrationStore.load(display.id) }
-            catch { message = "Uložený záznam pro \(display.name) nejde přečíst: \(error.localizedDescription)" }
+            catch { message = String(localized: "The saved record for \(display.name) can’t be read: \(error.localizedDescription)") }
         }
     }
 
@@ -53,29 +53,30 @@ final class AppModel {
         if BetterDisplay.isRunning {
             if let state = await BetterDisplay.state(for: display) {
                 if !state.activeAdjustments.isEmpty {
-                    found.append("BetterDisplay teď mění obraz (\(state.activeAdjustments.formatted(.list(type: .and).locale(Locale(identifier: "cs"))))). Vrať to v něm na výchozí hodnoty, jinak bude kalibrace nepřesná.")
+                    let adjustments = state.activeAdjustments.formatted(.list(type: .and))
+                    found.append(String(localized: "BetterDisplay is changing the picture right now (\(adjustments)). Set it back to the defaults there, otherwise the calibration won’t be accurate."))
                 }
                 if state.protectsProfile {
-                    found.append("BetterDisplay má zapnutou ochranu HDR profilu a vrátil by zpátky sytost nastavenou v Externity.")
+                    found.append(String(localized: "BetterDisplay’s HDR profile protection is on and would undo the saturation set in Externity."))
                 }
             } else {
-                found.append("BetterDisplay běží, ale neodpovídá, takže nejde ověřit, jestli mění obraz. Zapni v něm přístup přes CLI v části Integration & AI.")
+                found.append(String(localized: "BetterDisplay is running but not responding, so Externity can’t check whether it changes the picture. Turn on CLI access in its Integration & AI section."))
             }
             if BetterDisplay.managesOverride(for: display) {
-                found.append("BetterDisplay má pro tento model zapnuté systémové úpravy. Když v něm použiješ Apply, může přepsat jas z Externity.")
+                found.append(String(localized: "BetterDisplay manages system settings for this display model. Using Apply there may overwrite the brightness set by Externity."))
             }
         }
         if found.isEmpty, !display.hasNeutralGammaTable {
-            found.append("Jiná aplikace upravuje barvy displeje, takže macOS ořezává HDR. Před kalibrací její úpravy vypni.")
+            found.append(String(localized: "Another app is adjusting the display’s colors, so macOS clips HDR. Turn its adjustments off before calibrating."))
         }
         // A saved calibration has to stay in place; during calibration the values change on purpose.
         if window == nil, busy == nil, let record = records[display.id], !record.isUnfinished {
             let luminance = try? LuminanceOverride.luminance(in: overrideFile(display))
             if luminance != record.writtenLuminance {
-                found.append("Jas uložený z Externity někdo změnil. Obnovíš ho novou kalibrací.")
+                found.append(String(localized: "The brightness saved by Externity has been changed. Calibrate again to restore it."))
             }
             if ProfileAssignment.current(for: display) != record.profile ?? record.originalProfile {
-                found.append("Displej používá jiný barevný profil, než uložila Externity.")
+                found.append(String(localized: "The display is using a different color profile than the one Externity saved."))
             }
         }
         return found
@@ -105,7 +106,7 @@ final class AppModel {
     /// Temporarily raises the limit so the pattern can go past what the display reports.
     func unlock(_ session: CalibrationSession) {
         closeWindow()
-        run("Odemykám vyšší jas…") { [self] in
+        run("Unlocking higher brightness…") { [self] in
             do {
                 let display = try await setLuminance(Self.unlockedNits, for: session.display)
                 open(session.moved(to: display))
@@ -118,12 +119,12 @@ final class AppModel {
     func cancel(_ session: CalibrationSession) {
         closeWindow()
         if let original = session.originalBrightness { DisplayBrightness.set(original, on: session.display) }
-        run("Vracím předchozí stav…") { [self] in try await settle(session.display) }
+        run("Restoring the previous state…") { [self] in try await settle(session.display) }
     }
 
     func save(_ session: CalibrationSession) {
         closeWindow()
-        run("Ukládám kalibraci…") { [self] in
+        run("Saving the calibration…") { [self] in
             do { try await apply(session.result, to: session.display) }
             catch is Administrator.Cancelled { open(session) }
         }
@@ -156,14 +157,14 @@ final class AppModel {
     func importCalibration(_ display: Display) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [Self.fileType]
-        panel.message = "Vyber kalibraci exportovanou z Externity. Použije se na displej \(display.name)."
-        panel.prompt = "Importovat"
+        panel.message = String(localized: "Choose a calibration exported from Externity. It will be applied to \(display.name).")
+        panel.prompt = String(localized: "Import")
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        run("Importuji kalibraci…") { [self] in
+        run("Importing the calibration…") { [self] in
             let calibration: Calibration
             do { calibration = try CalibrationFile.decode(Data(contentsOf: url)) }
             catch is CalibrationFile.Failure {
-                throw UserFacingError("Soubor „\(url.lastPathComponent)“ neobsahuje kalibraci z Externity.")
+                throw UserFacingError("“\(url.lastPathComponent)” doesn’t contain an Externity calibration.")
             }
             _ = try startRecord(display)
             do { try await apply(calibration, to: display) }
@@ -194,7 +195,7 @@ final class AppModel {
         record.calibration = calibration
         record.isUnfinished = false
         try update(display, record)
-        message = "Kalibrace „\(calibration.name)“ je uložená a aktivní."
+        message = String(localized: "The calibration “\(calibration.name)” is saved and active.")
     }
 
     // MARK: Undoing
@@ -204,16 +205,16 @@ final class AppModel {
         window == nil && busy == nil && records[display.id]?.isUnfinished == true
     }
 
-    func cleanUp(_ display: Display) { run("Vracím předchozí stav…") { [self] in try await settle(display) } }
+    func cleanUp(_ display: Display) { run("Restoring the previous state…") { [self] in try await settle(display) } }
 
     func restore(_ display: Display) {
-        run("Vracím původní nastavení…") { [self] in
+        run("Restoring the original settings…") { [self] in
             guard var record = records[display.id] else { return }
             record.calibration = nil
             record.isUnfinished = true
             try update(display, record)
             try await settle(display)
-            message = "Displej má zase původní nastavení."
+            message = String(localized: "The display is back to its original settings.")
         }
     }
 
@@ -256,13 +257,13 @@ final class AppModel {
         let file = try overrideFile(display)
         let change = if let nits { try display.override.setting(nits, in: file) }
         else { try display.override.restoring(record.originalLuminance, in: file) }
-        try Administrator.run(display.override.command(for: change), reason: "Externity chce upravit maximální jas displeje \(display.name).")
+        try Administrator.run(display.override.command(for: change), reason: String(localized: "Externity wants to change the peak brightness of \(display.name)."))
         record.writtenLuminance = nits
         try update(display, record)
 
         let before = display.peakNits
         guard DisplayConnection.reload(display) else {
-            throw UserFacingError("Hodnota je zapsaná, ale displej nejde znovu načíst. Odpoj ho a znovu připoj.")
+            throw UserFacingError("The value is saved, but the display can’t be reloaded. Disconnect it and connect it again.")
         }
         let target = nits ?? record.originalLuminance
         for _ in 0..<80 {
@@ -277,7 +278,7 @@ final class AppModel {
         refresh()
         // Without a target the display may simply report the same value as before.
         if target == nil, let current = displays.first(where: { $0.id == display.id }) { return current }
-        throw UserFacingError("Hodnota je zapsaná, ale macOS ji zatím nepřevzal. Odpoj displej a znovu ho připoj, případně restartuj Mac.")
+        throw UserFacingError("The value is saved, but macOS hasn’t picked it up yet. Disconnect the display and connect it again, or restart your Mac.")
     }
 
     private func overrideFile(_ display: Display) throws -> Data? {
@@ -295,7 +296,7 @@ final class AppModel {
 
     private func open(_ session: CalibrationSession) {
         guard let screen = session.display.screen else {
-            message = "Displej \(session.display.name) není připojený."
+            message = String(localized: "\(session.display.name) isn’t connected.")
             return
         }
         window = CalibrationWindow(model: self, session: session, screen: screen)
@@ -311,11 +312,11 @@ final class AppModel {
         do { try work() } catch { message = error.localizedDescription }
     }
 
-    private func run(_ title: String, _ work: @escaping () async throws -> Void) {
-        busy = title
+    private func run(_ title: String.LocalizationValue, _ work: @escaping () async throws -> Void) {
+        busy = String(localized: title)
         Task {
             do { try await work() }
-            catch is Administrator.Cancelled { message = "Zadání hesla bylo zrušeno, jas displeje se nezměnil." }
+            catch is Administrator.Cancelled { message = String(localized: "The password prompt was cancelled, so the display’s brightness hasn’t changed.") }
             catch { message = error.localizedDescription }
             busy = nil
         }

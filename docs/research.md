@@ -1,109 +1,97 @@
-# Externity: rešerše a návrh
+# Research and measurements
 
-Stav k 1. 1. 2027. Rešerše: Claude Opus 5.6 (systém, API) a Claude Fable 5.2 (web).
+As of January 1, 2027. Research by Claude Opus 5.6 (system and APIs) and Claude Fable 5.2 (web).
 
-Značky: **[M]** změřeno nebo přečteno na tomto Macu, **[Z]** tvrdí zdroj, **[O]** náš odhad.
+Labels: **[M]** measured or read on the test Mac, **[S]** stated by a source, **[I]** our inference.
 
-## Závěr
+## Summary
 
-- Maximální jas HDR na macOS určuje luminance, kterou displej hlásí systému, ne ICC profil.
-- Systém má pro její přepsání klíč `DisplayMaxLuminance`. Na testovací TV funguje, bez restartu a vratně.
-- Vlastní ICC profil v HDR je rizikový: podle několika zdrojů může HDR oříznout na SDR.
-- Externity proto má jas řešit přepisem luminance.
-- Sytost je požadavek uživatele. Kandidátem je ICC profil s upravenými primárními barvami, který musí nejdřív projít testem.
+- HDR peak brightness on macOS comes from the luminance the display reports to the system, not from the ICC profile.
+- The system key `DisplayMaxLuminance` overrides it. On the test TV this works without a restart and can be undone.
+- Saturation can be raised with an ICC profile, but only slightly. A stronger profile makes macOS stop offering HDR video.
 
-## Zjištění na testovacím Macu
+## Test setup
 
-Mac M6, macOS 27.2, TV „Beyond TV“ (vendor `51ec`, product `9653`), HDR zapnuté.
+Mac with M6, macOS 27.2, a TCL 55Q7C TV that reports itself as "Beyond TV" (vendor `51ec`, product `9653`), HDR on.
 
-- **[M]** IORegistry `DisplayLuminance.Max` = 90925529 / 65536 = 1387,4 nitu. Potenciální headroom v `NSScreen` = 13,874, tedy totéž číslo / 100.
-- **[M]** Přiřazený profil je systémový Display P3.
-- **[M]** Apple dodává přepisy v `/System/Library/Displays/Contents/Resources/Overrides`: `DisplayMaxLuminance` u 1 modelu, `DisplayMaxFullScreenWhite` u 8, `DisplayMinUsableWhite` u 2. Žádný se netýká této TV.
-- **[M]** `/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-51ec` existuje, ale je prázdná.
+- **[M]** IORegistry `DisplayLuminance.Max` = 90925529 / 65536 = 1387.4 nits. Potential headroom in `NSScreen` = 13.874, the same number divided by 100.
+- **[M]** The assigned profile was the system Display P3.
+- **[M]** Apple ships overrides in `/System/Library/Displays/Contents/Resources/Overrides`: `DisplayMaxLuminance` for 1 model, `DisplayMaxFullScreenWhite` for 8, `DisplayMinUsableWhite` for 2. None concern this TV.
 
-## ICC profil v režimu HDR
+## ICC profiles in HDR mode
 
-- **[Z]** Greg Benz: vlastní profil v HDR způsobí oříznutí na SDR. [zdroj](https://gregbenzphotography.com/hdr-setup-and-troubleshooting/)
-- **[Z]** EIZO Japan: příčinou je popis gammy v profilu. Podporovaný gamut je jen DCI-P3. [zdroj](https://www.eizo.co.jp/support/db/faq/1988)
-- **[Z]** bd-hdr-unclamp (jeden displej, macOS 27.2, měřeno sondou): tónová křivka profilu se v HDR ignoruje. Úprava jasu nad 1,0, gammy nebo teploty přes gamma tabulku ořízne HDR, sytost ne. [zdroj](https://github.com/adurham/bd-hdr-unclamp)
-- **[Z]** LG (2021): macOS bere pro HDR peak luminance z EDID, ICC potřebná data nenese. [zdroj](https://gscs-b2c.lge.com/open/downloadFile?fileId=czzo0jplflCc7Dyvefklg)
-- **[Z]** macOS si pamatuje profil zvlášť pro SDR a HDR (Benz). Light Illusion tvrdí opak. [zdroj](https://lightillusion.com/mac_colour_management.html)
-- **[O]** Běžné kalibrační profily nesou neidentickou `vcgt`, a ta by oříznutí vysvětlila. Náš profil ji nesmí obsahovat.
+- **[S]** Greg Benz: a custom profile in HDR causes clipping to SDR. [source](https://gregbenzphotography.com/hdr-setup-and-troubleshooting/)
+- **[S]** EIZO Japan: the cause is the gamma description in the profile. Only the DCI-P3 gamut is supported. [source](https://www.eizo.co.jp/support/db/faq/1988)
+- **[S]** bd-hdr-unclamp (one display, macOS 27.2, measured with a probe): the profile's tone curve is ignored in HDR. Changing brightness above 1.0, gamma or temperature through the gamma table clips HDR, saturation doesn't. [source](https://github.com/adurham/bd-hdr-unclamp)
+- **[S]** LG (2021): macOS takes HDR peak luminance from EDID; ICC doesn't carry the data needed. [source](https://gscs-b2c.lge.com/open/downloadFile?fileId=czzo0jplflCc7Dyvefklg)
+- **[S]** macOS remembers separate profiles for SDR and HDR (Benz). Light Illusion says the opposite. [source](https://lightillusion.com/mac_colour_management.html)
+- **[I]** Ordinary calibration profiles carry a non-identity `vcgt`, which would explain the clipping. Our profile must not contain one.
 
-## Předloha: Windows HDR Calibration
+## The model: Windows HDR Calibration
 
-- **[Z]** Kroky: minimální jas, maximální jas, maximální jas celé plochy, sytost, porovnání před/po, pojmenování. U jasu se táhne posuvníkem, dokud vzor nezmizí. [zdroj](https://support.microsoft.com/en-us/windows/calibrate-your-hdr-display-using-the-windows-hdr-calibration-app-f30f4809-3369-43e4-9b02-9eabebd23f19)
-- **[Z]** HGIG: peak a minimum v 10 % plochy, full-frame ve 100 %. Vzor je šachovnice. [zdroj](https://www.hgig.org/doc/ForBetterHDRGaming.pdf)
-- **[Z]** Výsledek je ICC s tagy `lumi` a `MHC2`. Na macOS jsme pro `MHC2` žádný ekvivalent nenašli. [zdroj](https://learn.microsoft.com/en-us/windows/win32/wcs/display-calibration-mhc)
-- **[Z]** Dynamický tone mapping displeje je potřeba vypnout nebo zvolit HGiG, jinak vzor zmizí pozdě nebo vůbec. [zdroj](https://github.com/chris151089/Windows-10-HDR-Calibration-Tool)
-- Přesné velikosti a hodnoty vzorů Microsoft podle našeho hledání nezveřejnil.
+- **[S]** Steps: minimum luminance, maximum luminance, maximum full-frame luminance, saturation, before/after comparison, name. You drag a slider until the pattern disappears. [source](https://support.microsoft.com/en-us/windows/calibrate-your-hdr-display-using-the-windows-hdr-calibration-app-f30f4809-3369-43e4-9b02-9eabebd23f19)
+- **[S]** HGIG: peak and minimum on 10 % of the screen, full frame on 100 %. The pattern is a checkerboard. [source](https://www.hgig.org/doc/ForBetterHDRGaming.pdf)
+- **[S]** The result is an ICC profile with `lumi` and `MHC2` tags. We found no macOS equivalent of `MHC2`. [source](https://learn.microsoft.com/en-us/windows/win32/wcs/display-calibration-mhc)
+- **[S]** The display's dynamic tone mapping has to be off or set to HGiG, otherwise the pattern disappears late or never. [source](https://github.com/chris151089/Windows-10-HDR-Calibration-Tool)
+- We found no published exact sizes or values of Microsoft's patterns.
 
-## Existující nástroje na macOS
+## Existing macOS tools
 
-| Nástroj | Má | Chybí |
+| Tool | Has | Lacks |
 |---|---|---|
-| BetterDisplay (uzavřený) | zápis luminance | testovací vzory |
-| PatternSpace (uzavřený) | HDR vzory | zápis luminance do systému |
-| macos-display-gamma-calibrator (MIT) | průvodce od oka, uložení ICC | HDR |
-| Crisp (MIT) | HDR přepínač, zápis override souborů | kalibrace |
+| BetterDisplay (closed source) | writing luminance | test patterns |
+| PatternSpace (closed source) | HDR patterns | writing luminance to the system |
+| macos-display-gamma-calibrator (MIT) | calibration by eye, saving ICC | HDR |
+| Crisp (MIT) | HDR switch, writing override files | calibration |
 
-**[O]** Kombinaci průvodce od oka a zápisu výsledku do systému jsme nenašli.
+**[I]** We found no tool that combines calibration by eye with writing the result to the system.
 
-## Soužití s BetterDisplay
+## Living with BetterDisplay
 
-- **[M]** Běží verze 5.4.1, systémové přepisy pro TV jsou vypnuté.
-- **[Z]** Píše stejné klíče do stejné složky. Přepis platí pro všechny displeje se stejným vendor/product ID a vyžaduje aktivaci nebo restart. [zdroj](https://betterdisplay.pro/guide/interface-reference/settings/displays/display/system-configuration/)
-- **[Z]** Když kterýkoli displej používá vlastní ICC, BetterDisplay ve výchozím stavu vypne color-table úpravy na všech displejích. [zdroj](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/color-profile/)
-- **[Z]** Ochrana profilů (Pro) vrací uložený profil zpět. [zdroj](https://betterdisplay.pro/guide/integration/cli-reference/)
-- **[Z]** V CLI referenci 5.4.2 není parametr pro zápis luminance.
-- Nevíme, zda při Apply zachová cizí klíče.
+- **[S]** It writes the same keys to the same folder. An override applies to every display with the same vendor and product ID and needs activation or a restart. [source](https://betterdisplay.pro/guide/interface-reference/settings/displays/display/system-configuration/)
+- **[S]** When any display uses a custom ICC profile, BetterDisplay by default turns off color-table adjustments on all displays. [source](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/color-profile/)
+- **[S]** Profile protection (Pro) puts its saved profile back. [source](https://betterdisplay.pro/guide/integration/cli-reference/)
+- **[S]** The 5.4.2 CLI reference has no parameter for writing luminance.
 
-Pravidla pro Externity:
+Rules for Externity:
 
-1. V override souboru měnit jen vlastní klíče, ostatní zachovat, předem zálohovat.
-2. Cizí hodnotu luminance nepřepsat bez potvrzení.
-3. Nesahat na gamma tabulku.
-4. Neběžet na pozadí a nevynucovat nastavení.
-5. Před kalibrací upozornit na aktivní úpravy obrazu.
-6. Umět všechno vrátit zpět.
+1. Change only our own key in the override file and remember the original value.
+2. Leave the gamma table alone.
+3. Don't run in the background or enforce settings.
+4. Warn about active picture adjustments before calibrating.
+5. Be able to undo everything.
 
-## Navržený postup v aplikaci
+## Design
 
-1. Výběr displeje, kontrola HDR. Displej zůstává v běžně používaném režimu, i s dynamickým mapováním tónů.
-2. Maximální jas v 10 % plochy, s původním profilem.
-3. Jas běžného obsahu (SDR bílá v HDR). Je to běžný systémový jas, mění se živě.
-4. Sytost barev v procentech, jen v rozsahu, který neruší HDR.
-5. Porovnání před/po, pojmenování, uložení, aktivace.
+1. Prepare the display. It stays in the mode it is normally used in, including dynamic tone mapping.
+2. Peak brightness on 10 % of the screen, with the original profile.
+3. Ordinary content brightness (SDR white in HDR). This is the normal system brightness and changes live.
+4. Saturation, only within the range that keeps HDR working.
+5. Before/after comparison, name, save, activate.
 
-Jas celé plochy a minimální jas v průvodci nejsou: do systému se nezapisovaly a mátly.
+Full-frame and minimum luminance were dropped: they weren't written to the system and only confused people.
 
-Sytost (požadavek uživatele): **[O]** upravit primární barvy (`rXYZ`, `gXYZ`, `bXYZ`) v kopii Display P3, zachovat její TRC a nepřidávat `vcgt`. Opora: bd-hdr-unclamp naměřil, že se matice profilu v HDR aspoň částečně uplatní, a BetterDisplay mění sytost úpravou maticového profilu. Proti: EIZO uvádí jako podporovaný gamut jen DCI-P3. Důsledek: vlastní profil ve výchozím stavu vypne color-table úpravy BetterDisplay, uživatel to musí vědět před uložením.
+Saturation comes from moving the primaries (`rXYZ`, `gXYZ`, `bXYZ`) of a Display P3 copy toward white, keeping its tone curves and adding no `vcgt`.
 
-Vykreslování: `CAMetalLayer`, `rgba16Float`, rozšířený lineární prostor, bez `edrMetadata`. Systém hodnoty ořezává na aktuální `maximumExtendedDynamicRangeColorComponentValue` ([Apple](https://developer.apple.com/documentation/metal/performing-your-own-tone-mapping)), takže nad hlášené maximum nelze měřit bez dočasného zvýšení přepisu.
+Patterns are drawn with `CAMetalLayer`, `rgba16Float`, an extended linear color space and no `edrMetadata`. The system clips values to the current `maximumExtendedDynamicRangeColorComponentValue` ([Apple](https://developer.apple.com/documentation/metal/performing-your-own-tone-mapping)), so nothing above the reported maximum can be measured without raising the override temporarily.
 
-## Provedené testy (Beyond TV, macOS 27.2)
+## Tests
 
-1. **[M] Maximální jas:** override s `DisplayMaxLuminance = 1000` změnil potenciální headroom z 13,874 na 10,0. Po smazání souboru se vrátil na 13,874. Aktivace bez restartu přes `BetterDisplay perform -nameLike="Beyond TV" -reinitialize`. IORegistry dál hlásí hodnotu z EDID, účinek je proto nutné číst z `NSScreen`.
-2. **[M] Sytost:** kopie Display P3 s primárními barvami posunutými o 20 % k bílé (součet primárních barev zachovaný, TRC beze změny, bez `vcgt`). Uživatel potvrdil viditelně sytější barvy. Aktuální headroom zůstal 4,0 (obsah si žádal 4,0) s původním profilem, přesnou kopií i sytější verzí, systém tedy EDR nevypnul. Skutečný jas panelu sondou změřen nebyl. Bílá se uživateli se sytějším profilem zdála mírně jasnější, příčinu neznáme.
+1. **[M] Peak brightness:** an override with `DisplayMaxLuminance = 1000` changed the potential headroom from 13.874 to 10.0. Deleting the file brought back 13.874. IORegistry keeps reporting the EDID value, so the effect has to be read from `NSScreen`.
+2. **[M] Saturation:** a Display P3 copy with primaries moved 20 % toward white (same sum of primaries, same tone curves, no `vcgt`) looked visibly more saturated. The current headroom stayed the same with the original profile, an exact copy and the saturated version, so the system didn't turn EDR off. The panel's real luminance wasn't measured with a probe.
+3. **[M] Activation:** `IOAVServiceSetVirtualEDIDMode(service, 0, nil)` on the `DCPAVServiceProxy` service reloads the display, and macOS picks up the changed override. The API is undocumented. Mode 0 also clears a virtual EDID, including one set in BetterDisplay.
+4. **[M] Converting to nits:** when content asks for the maximum, the current headroom is 8.532. At 1387.4 nits that puts SDR white at about 163 nits (**[I]** assuming only peak brightness limits the headroom).
+5. **[M] A saturated profile turns off HDR video:** with primaries moved by 5 % or more, WebKit reported both `dynamic-range: high` and `color-gamut: p3` as false, and HDR on YouTube stopped working in Safari. Up to 1 %, and with the original profile, both are true. The limit of `CGColorSpace.isWideGamutRGB` works out to 93.5 % of the P3 area, a shift of about 3.2 %. Removing or changing `chad` didn't help, and a `cicp` tag cancelled the saturation. The app's range is therefore 0 to 3 %. A peak brightness of 2600 nits doesn't affect HDR detection.
+6. **[M] Saturation through a color table, rejected:** a profile with the original P3 primaries and the boost in `mAB`/`mBA` tables gives the same SDR values as the matrix profile (20 %: red 0.800/0.302/0.302 → 0.851/0.188/0.188, gray unchanged), and WebKit keeps reporting `dynamic-range: high`. In a numbered test where the viewer didn't know which profile was which, white turned yellow with both table profiles, even at zero saturation. It didn't with Display P3 or the matrix profile. The cause is unknown. An HDR screenshot (`screencapture -H`) doesn't show it, because it came out identical for all profiles.
 
-3. **[M] Aktivace bez BetterDisplay:** `IOAVServiceSetVirtualEDIDMode(service, 0, nil)` na službě `DCPAVServiceProxy` displej znovu načte a macOS převezme změněný override (13,874 → 10,0 → 13,874). Jde o nezdokumentované API. Režim 0 zároveň ruší virtuální EDID, takže by zrušil i vlastní EDID nastavené v BetterDisplay.
-4. **[M] Převod na nity:** když si obsah vyžádá maximum, aktuální headroom je 8,532. Při 1387,4 nitu tomu odpovídá SDR bílá asi 163 nitů (**[O]** za předpokladu, že headroom omezuje jen maximální jas).
+The current headroom only updates in a process with a running `NSApplication` event loop.
 
-Poznámka k měření: aktuální headroom se v procesu aktualizuje jen při běžící smyčce událostí `NSApplication`.
+## Decisions
 
-5. **[M] Sytost přes profil ruší HDR video.** S profilem, jehož primární barvy byly posunuté o 5 % a víc, WebKit hlásil `dynamic-range: high` i `color-gamut: p3` jako false a uživateli přestalo fungovat HDR na YouTube v Safari. Do 1 % a s původním profilem je obojí true. Výpočtem vychází hranice `CGColorSpace.isWideGamutRGB` na ploše 93,5 % P3, tedy posunu asi 3,2 %. Odstranění nebo změna `chad` nepomohly, tag `cicp` naopak sytost zrušil. Rozsah v aplikaci je proto 0 až 3 %. Maximální jas 2600 nitů HDR detekci nevadí.
+- The reported maximum isn't a limit: the test TV reports 1387 nits, while its manufacturer states 2600. Peak brightness can therefore go up to 4000 nits and can be typed in.
+- Saturation stays within 0 to 3 %. The 20 % matrix profile looked best in the test, but it turns off HDR in Safari. Stronger saturation belongs in the display's own settings.
 
-6. **[M] Sytost přes barevnou tabulku, zamítnuto.** Profil s původními primárními barvami P3 a zesycením v tabulkách `mAB`/`mBA` dá v SDR stejné hodnoty jako maticový profil (20 %: červená 0,800/0,302/0,302 → 0,851/0,188/0,188, šedá beze změny) a WebKit dál hlásí `dynamic-range: high`, zatímco maticový profil se stejnou sytostí ne. V očíslovaném testu, při kterém uživatel nevěděl, co které číslo znamená, ale bílá zežloutla u obou profilů s tabulkou, i s nulovou sytostí. U Display P3 a maticového profilu ne. Příčinu neznáme. HDR snímek (`screencapture -H`) to neukáže, protože vyšel u všech profilů stejně.
+## Open questions
 
-## Rozhodnutí
-
-- Název: Externity.
-- Hlášené maximum není strop: uživatelova TV hlásí 1387 nitů, ale podle něj s dynamickým mapováním zobrazí až 3000. Maximální jas jde proto nastavit do 4000 nitů i zadat číslem.
-- Testovací TV je TCL 55Q7C. Uživatel s dynamickým mapováním tónů přestává rozlišovat čtverce kolem 2700 nitů, výrobce uvádí 2600.
-- Ikona: `design/icon/02-range.icon`.
-- Sytost v aplikaci zůstává v rozsahu 0 až 3 %. Maticový profil s 20 % se uživateli líbil nejvíc, ale vypíná HDR v Safari. Výraznější sytost se proto nastavuje přímo na displeji.
-
-## Otevřené otázky
-
-1. Zachová BetterDisplay cizí klíče v override souboru při Apply?
-2. Mají `DisplayMaxFullScreenWhite` a `DisplayMinUsableWhite` na macOS viditelný efekt?
+1. Does BetterDisplay keep keys it doesn't know when it applies its override file?
+2. Do `DisplayMaxFullScreenWhite` and `DisplayMinUsableWhite` have a visible effect on macOS?

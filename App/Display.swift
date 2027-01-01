@@ -51,7 +51,8 @@ extension NSScreen {
 
 struct UserFacingError: LocalizedError {
     let errorDescription: String?
-    init(_ message: String) { errorDescription = message }
+    init(_ message: String.LocalizationValue) { errorDescription = String(localized: message) }
+    init(verbatim message: String) { errorDescription = message }
 }
 
 enum ProfileAssignment {
@@ -71,7 +72,7 @@ enum ProfileAssignment {
         let key = kColorSyncDeviceDefaultProfileID.takeUnretainedValue() as String
         guard let uuid = CFUUIDCreateFromString(nil, display.id as CFString),
               ColorSyncDeviceSetCustomProfiles(deviceClass, uuid, [key: value] as CFDictionary)
-        else { throw UserFacingError("macOS odmítl přiřadit barevný profil.") }
+        else { throw UserFacingError("macOS refused to assign the color profile.") }
     }
 }
 
@@ -88,7 +89,8 @@ enum Administrator {
         NSAppleScript(source: source)?.executeAndReturnError(&error)
         guard let error else { return }
         if error[NSAppleScript.errorNumber] as? Int == -128 { throw Cancelled() }
-        throw UserFacingError(error[NSAppleScript.errorMessage] as? String ?? "Zápis nastavení displeje selhal.")
+        if let message = error[NSAppleScript.errorMessage] as? String { throw UserFacingError(verbatim: message) }
+        throw UserFacingError("The display settings couldn’t be written.")
     }
 }
 

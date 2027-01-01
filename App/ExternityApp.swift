@@ -30,7 +30,7 @@ struct MainView: View {
         VStack(spacing: 20) {
             header
             if model.displays.isEmpty {
-                ContentUnavailableView("Žádný externí displej", systemImage: "display", description: Text("Připoj displej a zapni na něm HDR."))
+                ContentUnavailableView("No external display", systemImage: "display", description: Text("Connect a display and turn on HDR for it."))
                     .padding(.vertical, 24)
                     .glassEffect(in: .rect(cornerRadius: 24))
             } else if let display = model.selected {
@@ -66,7 +66,7 @@ struct MainView: View {
             Text("Externity")
                 .font(.system(size: 40, weight: .bold, design: .rounded))
                 .foregroundStyle(.linearGradient(colors: [.white, Palette.apricot], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Text("HDR kalibrace externích displejů").foregroundStyle(.secondary)
+            Text("HDR calibration for external displays").foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -79,7 +79,7 @@ struct MainView: View {
                 Label(display.name, systemImage: "display").font(.headline)
                 Spacer()
                 if model.displays.count > 1 {
-                    Picker("Displej", selection: $model.selection) {
+                    Picker("Display", selection: $model.selection) {
                         ForEach(model.displays) { Text($0.name).tag(Optional($0.id)) }
                     }
                     .labelsHidden()
@@ -91,57 +91,57 @@ struct MainView: View {
                     Text(Int(display.peakNits.rounded()), format: .number)
                         .font(.system(size: 52, weight: .semibold, design: .rounded))
                         .contentTransition(.numericText())
-                    Text("nitů").font(.title2).foregroundStyle(.secondary)
+                    Text("nits").font(.title2).foregroundStyle(.secondary)
                 } else {
-                    Text("HDR je vypnuté").font(.title.weight(.semibold))
+                    Text("HDR is off").font(.title.weight(.semibold))
                 }
                 Spacer()
-                Text("Maximální jas v macOS").foregroundStyle(.secondary)
+                Text("Peak brightness in macOS").foregroundStyle(.secondary)
             }
             if let calibration {
                 Divider()
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(calibration.name).font(.title3.weight(.semibold)).lineLimit(1)
-                        Text("Sytost \(SaturationProfile.percent(calibration.saturation)) % · uloženo \(calibration.date.formatted(.dateTime.day().month().year().hour().minute()))")
+                        Text("Saturation \(SaturationProfile.percent(calibration.saturation).formatted(.percent)) · saved \(calibration.date.formatted(.dateTime.day().month().year().hour().minute()))")
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Přejmenovat", systemImage: "pencil") {
+                    Button("Rename", systemImage: "pencil") {
                         newName = calibration.name
                         isRenaming = true
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
-                    .help("Přejmenovat kalibraci")
+                    .help("Rename Calibration")
                     .disabled(needsCleanup)
                 }
             }
         }
         .padding(20)
         .glassEffect(in: .rect(cornerRadius: 24))
-        .alert("Přejmenovat kalibraci", isPresented: $isRenaming) {
-            TextField("Název kalibrace", text: $newName)
-            Button("Přejmenovat") { model.rename(display, to: newName) }
-            Button("Zrušit", role: .cancel) {}
+        .alert("Rename Calibration", isPresented: $isRenaming) {
+            TextField("Calibration name", text: $newName)
+            Button("Rename") { model.rename(display, to: newName) }
+            Button("Cancel", role: .cancel) {}
         }
 
         status(display)
 
         HStack(spacing: 12) {
-            Button("Importovat…") { model.importCalibration(display) }
+            Button("Import…") { model.importCalibration(display) }
                 .disabled(!display.supportsHDR || needsCleanup)
             if calibration != nil {
-                Button("Exportovat…") { model.exportCalibration(display) }
+                Button("Export…") { model.exportCalibration(display) }
             }
             if needsCleanup {
-                Button("Dokončit vrácení změn") { model.cleanUp(display) }
+                Button("Finish Restoring") { model.cleanUp(display) }
             } else if calibration != nil {
-                Button("Vrátit vše zpět") { model.restore(display) }
+                Button("Restore Original") { model.restore(display) }
             }
             Spacer()
-            Button(calibration == nil ? "Kalibrovat" : "Kalibrovat znovu") { model.begin(display) }
+            Button(calibration == nil ? "Calibrate" : "Calibrate Again") { model.begin(display) }
                 .buttonStyle(.glassProminent)
                 .tint(Palette.coral)
                 .keyboardShortcut(.defaultAction)
@@ -158,7 +158,7 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(notices, id: \.self) { InterferenceLabel(text: $0) }
                 if isClear {
-                    Label("BetterDisplay běží a do kalibrace nezasahuje.", systemImage: "checkmark.circle.fill")
+                    Label("BetterDisplay is running and doesn’t affect the calibration.", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -170,10 +170,10 @@ struct MainView: View {
     private func notices(_ display: Display) -> [String] {
         var notices: [String] = []
         if !display.supportsHDR {
-            notices.append("Zapni HDR v Nastavení systému › Displeje.")
+            notices.append(String(localized: "Turn on HDR in System Settings › Displays."))
         }
         if model.needsCleanup(display) {
-            notices.append("Minulá kalibrace se nedokončila a displej má dočasné nastavení.")
+            notices.append(String(localized: "The last calibration wasn’t finished and the display still has temporary settings."))
         }
         return notices + (model.interference[display.id] ?? [])
     }

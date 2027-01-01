@@ -16,22 +16,22 @@ struct BetterDisplayState: Equatable {
     }
 
     private static let adjustments = [
-        Adjustment(feature: "softwareBrightness", neutral: 1, name: "softwarové stmívání", canBeSuspended: false),
-        Adjustment(feature: "brightnessUpscaling", neutral: 0, name: "zvýšení jasu", canBeSuspended: false),
-        Adjustment(feature: "gain", neutral: 0, name: "zesílení"),
-        Adjustment(feature: "rGain", neutral: 0, name: "zesílení červené"),
-        Adjustment(feature: "gGain", neutral: 0, name: "zesílení zelené"),
-        Adjustment(feature: "bGain", neutral: 0, name: "zesílení modré"),
-        Adjustment(feature: "gamma", neutral: 0, name: "gamma"),
-        Adjustment(feature: "rGamma", neutral: 0, name: "gamma červené"),
-        Adjustment(feature: "gGamma", neutral: 0, name: "gamma zelené"),
-        Adjustment(feature: "bGamma", neutral: 0, name: "gamma modré"),
-        Adjustment(feature: "contrast", neutral: 0, name: "kontrast"),
-        Adjustment(feature: "temperature", neutral: 0, name: "teplota barev"),
-        Adjustment(feature: "saturation", neutral: 1, name: "sytost"),
-        Adjustment(feature: "hue", neutral: 0, name: "odstín"),
-        Adjustment(feature: "quantization", neutral: 1, name: "počet barev"),
-        Adjustment(feature: "inverted", neutral: 0, name: "inverze barev"),
+        Adjustment(feature: "softwareBrightness", neutral: 1, name: String(localized: "software dimming"), canBeSuspended: false),
+        Adjustment(feature: "brightnessUpscaling", neutral: 0, name: String(localized: "brightness upscaling"), canBeSuspended: false),
+        Adjustment(feature: "gain", neutral: 0, name: String(localized: "gain")),
+        Adjustment(feature: "rGain", neutral: 0, name: String(localized: "red gain")),
+        Adjustment(feature: "gGain", neutral: 0, name: String(localized: "green gain")),
+        Adjustment(feature: "bGain", neutral: 0, name: String(localized: "blue gain")),
+        Adjustment(feature: "gamma", neutral: 0, name: String(localized: "gamma")),
+        Adjustment(feature: "rGamma", neutral: 0, name: String(localized: "red gamma")),
+        Adjustment(feature: "gGamma", neutral: 0, name: String(localized: "green gamma")),
+        Adjustment(feature: "bGamma", neutral: 0, name: String(localized: "blue gamma")),
+        Adjustment(feature: "contrast", neutral: 0, name: String(localized: "contrast")),
+        Adjustment(feature: "temperature", neutral: 0, name: String(localized: "color temperature")),
+        Adjustment(feature: "saturation", neutral: 1, name: String(localized: "saturation")),
+        Adjustment(feature: "hue", neutral: 0, name: String(localized: "hue")),
+        Adjustment(feature: "quantization", neutral: 1, name: String(localized: "number of colors")),
+        Adjustment(feature: "inverted", neutral: 0, name: String(localized: "color inversion")),
     ]
 
     static func request(displayUUID: String) -> String {

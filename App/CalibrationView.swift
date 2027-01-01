@@ -129,8 +129,8 @@ struct CalibrationView: View {
             let gap = geometry.size.width * 0.01
             let width = (geometry.size.width - 3 * gap) / 2
             VStack(alignment: .leading, spacing: 24) {
-                Text("Běžná stránka").font(.system(size: 48, weight: .bold))
-                Text("Takhle jasně budou svítit weby, dokumenty a okna aplikací. Bílá má být příjemná i po delším čtení. Jestli tě oslňuje nebo musíš přivírat oči, uber.")
+                Text("An ordinary page").font(.system(size: 48, weight: .bold))
+                Text("This is how bright websites, documents and app windows will be. White should stay comfortable even when you read for a while. If it dazzles you or makes you squint, turn it down.")
                     .font(.system(size: 28))
                     .lineSpacing(8)
                 Spacer()
@@ -146,7 +146,7 @@ struct CalibrationView: View {
     private var sceneLabels: some View {
         VStack {
             HStack {
-                Text(session.step == .white ? "Běžný obsah" : "SDR").frame(maxWidth: .infinity)
+                Text(session.step == .white ? "Ordinary content" : "SDR").frame(maxWidth: .infinity)
                 Text("HDR").frame(maxWidth: .infinity)
             }
             .font(.largeTitle.bold())
@@ -159,7 +159,7 @@ struct CalibrationView: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Krok \(session.steps.firstIndex(of: session.step)! + 1) z \(session.steps.count)")
+                Text("Step \(session.steps.firstIndex(of: session.step)! + 1) of \(session.steps.count)")
                     .font(.body).foregroundStyle(.secondary)
                 Text(title).font(.largeTitle.bold())
                 Text(instructions).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -167,15 +167,15 @@ struct CalibrationView: View {
             controls
             ForEach(model.interference[session.display.id] ?? [], id: \.self) { InterferenceLabel(text: $0) }
             HStack {
-                Button("Zrušit", role: .cancel) { model.cancel(session) }
+                Button("Cancel", role: .cancel) { model.cancel(session) }
                 Spacer()
-                if session.step != .prepare { Button("Zpět") { move(-1) } }
+                if session.step != .prepare { Button("Back") { move(-1) } }
                 if session.step == .compare {
-                    Button("Uložit kalibraci") { model.save(session) }
+                    Button("Save Calibration") { model.save(session) }
                         .keyboardShortcut(.defaultAction)
                         .disabled(session.result.name.isEmpty)
                 } else {
-                    Button("Pokračovat") { move(1) }
+                    Button("Continue") { move(1) }
                         .keyboardShortcut(.defaultAction)
                         .disabled(!session.canContinue)
                 }
@@ -191,11 +191,11 @@ struct CalibrationView: View {
         case .white:
             HStack(spacing: 16) {
                 Slider(value: $session.brightness, in: 0.05...1)
-                Text("\(Int((session.brightness * 100).rounded())) %").monospacedDigit().frame(width: 80, alignment: .trailing)
+                Text(Int((session.brightness * 100).rounded()), format: .percent).monospacedDigit().frame(width: 80, alignment: .trailing)
             }
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                 let headroom = session.display.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1
-                Text("HDR teď může být až \(Double(headroom).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "cs"))))× jasnější než běžná bílá.")
+                Text("HDR can currently be up to \(Double(headroom).formatted(.number.precision(.fractionLength(1))))× brighter than ordinary white.")
             }
         case .saturation:
             HStack(spacing: 16) {
@@ -205,59 +205,59 @@ struct CalibrationView: View {
         case .peak:
             HStack(spacing: 16) {
                 Slider(value: $session.peakSlider, in: PQ.signal(nits: 80)...PQ.signal(nits: session.maximumNits))
-                TextField("Maximální jas", text: $session.peakText)
+                TextField("Peak brightness", text: $session.peakText)
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 90)
-                Text("nitů")
+                Text("nits")
             }
             if session.isPatternClipped {
                 HStack(alignment: .top) {
-                    Text("Vzor teď platí jen do \(Int(session.display.peakNits.rounded())) nitů, výš splyne vždycky. Znáš skutečný jas displeje? Napiš ho rovnou. Jinak si odemkni měření až do \(Int(AppModel.unlockedNits)) nitů.")
+                    Text("The pattern is only valid up to \(Int(session.display.peakNits.rounded())) nits right now; above that it always blends in. Do you know the display’s real brightness? Just type it in. Otherwise unlock measuring up to \(Int(AppModel.unlockedNits)) nits.")
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button("Odemknout měření…") { model.unlock(session) }
+                    Button("Unlock Measuring…") { model.unlock(session) }
                 }
             }
         case .compare:
-            TextField("Název kalibrace", text: $session.name).textFieldStyle(.roundedBorder)
+            TextField("Calibration name", text: $session.name).textFieldStyle(.roundedBorder)
             if session.saturation > 0 {
-                Picker("Barvy", selection: $session.showsOriginal) {
-                    Text("Před").tag(true)
-                    Text("Po").tag(false)
+                Picker("Colors", selection: $session.showsOriginal) {
+                    Text("Before").tag(true)
+                    Text("After").tag(false)
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: session.showsOriginal) { _, original in model.showOriginalProfile(original, session) }
             }
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 6) {
-                GridRow { Text("Maximální jas"); Text("\(Int(session.result.peakNits)) nitů") }
-                GridRow { Text("Sytost"); Text(saturationPercent) }
+                GridRow { Text("Peak brightness"); Text("\(Int(session.result.peakNits)) nits") }
+                GridRow { Text("Saturation"); Text(saturationPercent) }
             }
         }
     }
 
-    private var title: String {
+    private var title: LocalizedStringKey {
         switch session.step {
-        case .prepare: "Příprava displeje"
-        case .white: "Jas běžného obsahu"
-        case .saturation: "Sytost barev"
-        case .peak: "Maximální jas"
-        case .compare: "Kontrola a uložení"
+        case .prepare: "Preparing the display"
+        case .white: "Ordinary content brightness"
+        case .saturation: "Color saturation"
+        case .peak: "Peak brightness"
+        case .compare: "Review and save"
         }
     }
 
-    private var instructions: String {
+    private var instructions: LocalizedStringKey {
         switch session.step {
-        case .prepare: "Nech displej v režimu, který normálně používáš, a nastav obvyklé osvětlení místnosti. S dynamickým mapováním tónů se jas vzoru může měnit podle obsahu, proto můžeš maximální jas zadat i číslem."
-        case .white: "Nastav, jak jasně má svítit plocha, weby a dokumenty. Je to stejný jas, jaký měníš klávesami. Čím jasnější je běžná bílá, tím méně vyniknou světla v HDR. Maximální jas z minulého kroku se tím nemění."
-        case .saturation: "0 % je původní sytost displeje. Rozsah je schválně malý: s vyšší sytostí by macOS přestal displej považovat za HDR a Safari by nepřehrávalo HDR videa. Výraznější sytost nastav přímo na displeji."
-        case .peak: "Posouvej doprava, dokud čtverce uprostřed právě nesplynou. Dál už nechoď."
-        case .compare: "Zkontroluj výsledek a pojmenuj ho. Když se změnil maximální jas, macOS si řekne o heslo správce a obrazovka na pár sekund zčerná."
+        case .prepare: "Leave the display in the mode you normally use and set up your usual room lighting. With dynamic tone mapping the pattern’s brightness can change with the content, so you can also type the peak brightness in as a number."
+        case .white: "Set how bright the desktop, websites and documents should be. This is the same brightness you change with the keyboard. The brighter ordinary white is, the less HDR highlights stand out. It doesn’t change the peak brightness from the previous step."
+        case .saturation: "The left end is the display’s original saturation. The range is small on purpose: with more saturation macOS would stop treating the display as HDR and Safari wouldn’t play HDR videos. For stronger colors, use the display’s own settings."
+        case .peak: "Drag right until the squares in the middle just blend together. Don’t go any further."
+        case .compare: "Check the result and give it a name. If the peak brightness changed, macOS asks for an administrator password and the screen goes black for a few seconds."
         }
     }
 
     private var saturationPercent: String {
-        "\(SaturationProfile.percent(session.saturation)) %"
+        SaturationProfile.percent(session.saturation).formatted(.percent)
     }
 
     private func move(_ offset: Int) {

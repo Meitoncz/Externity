@@ -94,7 +94,7 @@ private func response(_ values: [String: Any], failed: [String] = []) -> Data {
     let state = try BetterDisplayState(response: response(
         ["softwareBrightness": 0.8, "brightnessUpscaling": true, "gamma": -0.34, "saturation": 1, "protectHDRProfile": true]
     ))
-    #expect(state.activeAdjustments == ["softwarové stmívání", "zvýšení jasu", "gamma"])
+    #expect(state.activeAdjustments == ["software dimming", "brightness upscaling", "gamma"])
     #expect(state.protectsProfile)
 }
 
@@ -102,7 +102,7 @@ private func response(_ values: [String: Any], failed: [String] = []) -> Data {
     let state = try BetterDisplayState(response: response(
         ["softwareBrightness": 0.8, "gamma": -0.34, "suspendImageAdjustments": true]
     ))
-    #expect(state.activeAdjustments == ["softwarové stmívání"])
+    #expect(state.activeAdjustments == ["software dimming"])
 }
 
 @Test func missingBetterDisplayAnswerIsNotTreatedAsNeutral() {
