@@ -257,7 +257,7 @@ struct CalibrationView: View {
     }
 
     private var saturationPercent: String {
-        "\(Int((session.saturation / SaturationProfile.range.upperBound * 100).rounded())) %"
+        "\(SaturationProfile.percent(session.saturation)) %"
     }
 
     private func move(_ offset: Int) {

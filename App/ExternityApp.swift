@@ -6,27 +6,42 @@ struct ExternityApp: App {
 
     var body: some Scene {
         Window("Externity", id: "main") { MainView(model: model) }
+            .windowStyle(.hiddenTitleBar)
             .windowResizability(.contentSize)
+            .windowBackgroundDragBehavior(.enabled)
             .commands { CommandGroup(replacing: .newItem) {} }
     }
 }
 
+/// Colors taken from the app icon.
+private enum Palette {
+    static let plum = Color(red: 0.13, green: 0.06, blue: 0.13)
+    static let wine = Color(red: 0.39, green: 0.13, blue: 0.27)
+    static let coral = Color(red: 0.91, green: 0.36, blue: 0.38)
+    static let apricot = Color(red: 0.98, green: 0.73, blue: 0.50)
+}
+
 struct MainView: View {
     @Bindable var model: AppModel
+    @State private var isRenaming = false
+    @State private var newName = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(spacing: 20) {
+            header
             if model.displays.isEmpty {
                 ContentUnavailableView("Žádný externí displej", systemImage: "display", description: Text("Připoj displej a zapni na něm HDR."))
-            } else {
-                Picker("Displej", selection: $model.selection) {
-                    ForEach(model.displays) { Text($0.name).tag(Optional($0.id)) }
-                }
-                if let display = model.selected { details(display) }
+                    .padding(.vertical, 24)
+                    .glassEffect(in: .rect(cornerRadius: 24))
+            } else if let display = model.selected {
+                details(display)
             }
         }
-        .padding(24)
-        .frame(width: 520)
+        .padding([.horizontal, .bottom], 28)
+        .padding(.top, 8)
+        .frame(width: 600)
+        .containerBackground(for: .window) { Backdrop() }
+        .preferredColorScheme(.dark)
         .task { await model.watchInterference() }
         .disabled(model.busy != nil)
         .overlay {
@@ -41,32 +56,86 @@ struct MainView: View {
         }
     }
 
+    private var header: some View {
+        VStack(spacing: 4) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 128, height: 128)
+                .shadow(color: Palette.coral.opacity(0.45), radius: 32)
+                .accessibilityHidden(true)
+            Text("Externity")
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .foregroundStyle(.linearGradient(colors: [.white, Palette.apricot], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Text("HDR kalibrace externích displejů").foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     @ViewBuilder private func details(_ display: Display) -> some View {
         let calibration = model.records[display.id]?.calibration
-        GroupBox {
-            Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
-                GridRow {
-                    Text("Maximální jas v macOS").foregroundStyle(.secondary)
-                    Text(display.supportsHDR ? "\(Int(display.peakNits.rounded())) nitů" : "HDR je vypnuté")
-                }
-                if let calibration {
-                    GridRow { Text("Kalibrace").foregroundStyle(.secondary); Text(calibration.name) }
-                    GridRow {
-                        Text("Uloženo").foregroundStyle(.secondary)
-                        Text(calibration.date, format: .dateTime.day().month().year().hour().minute())
+        let needsCleanup = model.needsCleanup(display)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Label(display.name, systemImage: "display").font(.headline)
+                Spacer()
+                if model.displays.count > 1 {
+                    Picker("Displej", selection: $model.selection) {
+                        ForEach(model.displays) { Text($0.name).tag(Optional($0.id)) }
                     }
+                    .labelsHidden()
+                    .fixedSize()
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if display.supportsHDR {
+                    Text(Int(display.peakNits.rounded()), format: .number)
+                        .font(.system(size: 52, weight: .semibold, design: .rounded))
+                        .contentTransition(.numericText())
+                    Text("nitů").font(.title2).foregroundStyle(.secondary)
+                } else {
+                    Text("HDR je vypnuté").font(.title.weight(.semibold))
+                }
+                Spacer()
+                Text("Maximální jas v macOS").foregroundStyle(.secondary)
+            }
+            if let calibration {
+                Divider()
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(calibration.name).font(.title3.weight(.semibold)).lineLimit(1)
+                        Text("Sytost \(SaturationProfile.percent(calibration.saturation)) % · uloženo \(calibration.date.formatted(.dateTime.day().month().year().hour().minute()))")
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Přejmenovat", systemImage: "pencil") {
+                        newName = calibration.name
+                        isRenaming = true
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .help("Přejmenovat kalibraci")
+                    .disabled(needsCleanup)
+                }
+            }
         }
-        ForEach(notices(display), id: \.self) { InterferenceLabel(text: $0) }
-        if BetterDisplay.isRunning, model.interference[display.id]?.isEmpty == true {
-            Label("BetterDisplay běží a do kalibrace nezasahuje.", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.secondary)
+        .padding(20)
+        .glassEffect(in: .rect(cornerRadius: 24))
+        .alert("Přejmenovat kalibraci", isPresented: $isRenaming) {
+            TextField("Název kalibrace", text: $newName)
+            Button("Přejmenovat") { model.rename(display, to: newName) }
+            Button("Zrušit", role: .cancel) {}
         }
-        HStack {
-            if model.needsCleanup(display) {
+
+        status(display)
+
+        HStack(spacing: 12) {
+            Button("Importovat…") { model.importCalibration(display) }
+                .disabled(!display.supportsHDR || needsCleanup)
+            if calibration != nil {
+                Button("Exportovat…") { model.exportCalibration(display) }
+            }
+            if needsCleanup {
                 Button("Dokončit vrácení změn") { model.cleanUp(display) }
             } else if calibration != nil {
                 Button("Vrátit vše zpět") { model.restore(display) }
@@ -74,10 +143,28 @@ struct MainView: View {
             Spacer()
             Button(calibration == nil ? "Kalibrovat" : "Kalibrovat znovu") { model.begin(display) }
                 .buttonStyle(.glassProminent)
+                .tint(Palette.coral)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!display.supportsHDR)
         }
+        .buttonStyle(.glass)
         .controlSize(.large)
+    }
+
+    @ViewBuilder private func status(_ display: Display) -> some View {
+        let notices = notices(display)
+        let isClear = BetterDisplay.isRunning && model.interference[display.id]?.isEmpty == true
+        if !notices.isEmpty || isClear {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(notices, id: \.self) { InterferenceLabel(text: $0) }
+                if isClear {
+                    Label("BetterDisplay běží a do kalibrace nezasahuje.", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+        }
     }
 
     private func notices(_ display: Display) -> [String] {
@@ -89,6 +176,17 @@ struct MainView: View {
             notices.append("Minulá kalibrace se nedokončila a displej má dočasné nastavení.")
         }
         return notices + (model.interference[display.id] ?? [])
+    }
+}
+
+/// Soft light in the icon's colors, which also gives the glass something to refract.
+private struct Backdrop: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Palette.wine, Palette.plum], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [Palette.coral.opacity(0.55), .clear], center: UnitPoint(x: 0.12, y: 0.42), startRadius: 0, endRadius: 300)
+            RadialGradient(colors: [Palette.apricot.opacity(0.4), .clear], center: UnitPoint(x: 0.92, y: 0.62), startRadius: 0, endRadius: 280)
+        }
     }
 }
 

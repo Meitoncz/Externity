@@ -8,6 +8,9 @@ enum SaturationProfile {
     /// as wide gamut, and Safari and other players stop offering HDR video on it.
     static let range = 0.0...0.03
 
+    /// Saturation as the user sees it, with the whole usable range spread over 0 to 100.
+    static func percent(_ saturation: Double) -> Int { Int((saturation / range.upperBound * 100).rounded()) }
+
     enum Failure: Error { case malformedProfile }
 
     static func make(from base: Data, name: String, saturation: Double) throws -> Data {

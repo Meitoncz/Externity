@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import UniformTypeIdentifiers
 
 @Observable
 final class AppModel {
@@ -84,12 +85,7 @@ final class AppModel {
 
     func begin(_ display: Display) {
         perform {
-            var record = try records[display.id] ?? CalibrationRecord(
-                originalLuminance: LuminanceOverride.luminance(in: overrideFile(display)),
-                originalProfile: ProfileAssignment.current(for: display)
-            )
-            record.isUnfinished = true
-            try update(display, record)
+            let record = try startRecord(display)
             // Brightness is measured with the original colors, also when recalibrating.
             try ProfileAssignment.assign(record.originalProfile, to: display)
             open(CalibrationSession(display: display, previous: records[display.id]?.calibration))
@@ -128,22 +124,80 @@ final class AppModel {
     func save(_ session: CalibrationSession) {
         closeWindow()
         run("Ukládám kalibraci…") { [self] in
-            let calibration = session.result
-            let display: Display
-            do {
-                display = try await setLuminance(calibration.peakNits, for: session.display)
-            } catch is Administrator.Cancelled {
-                open(session)
-                return
-            }
-            try installProfile(name: calibration.name, saturation: calibration.saturation, for: display)
-            var record = records[display.id]!
-            record.calibration = calibration
-            record.isUnfinished = false
-            try update(display, record)
-            message = "Kalibrace „\(calibration.name)“ je uložená a aktivní."
+            do { try await apply(session.result, to: session.display) }
+            catch is Administrator.Cancelled { open(session) }
         }
     }
+
+    // MARK: Saved calibration
+
+    func rename(_ display: Display, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, var calibration = records[display.id]?.calibration, calibration.name != name else { return }
+        calibration.name = name
+        perform {
+            // The name is stored inside the profile, so macOS only shows the new one after installing it again.
+            try installProfile(name: name, saturation: calibration.saturation, for: display)
+            var record = records[display.id]!
+            record.calibration = calibration
+            try update(display, record)
+        }
+    }
+
+    func exportCalibration(_ display: Display) {
+        guard let calibration = records[display.id]?.calibration else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [Self.fileType]
+        panel.nameFieldStringValue = calibration.name.replacingOccurrences(of: "/", with: "-")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        perform { try CalibrationFile.encode(calibration, base: CalibrationStore.baseProfile()).write(to: url, options: .atomic) }
+    }
+
+    func importCalibration(_ display: Display) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [Self.fileType]
+        panel.message = "Vyber kalibraci exportovanou z Externity. Použije se na displej \(display.name)."
+        panel.prompt = "Importovat"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        run("Importuji kalibraci…") { [self] in
+            let calibration: Calibration
+            do { calibration = try CalibrationFile.decode(Data(contentsOf: url)) }
+            catch is CalibrationFile.Failure {
+                throw UserFacingError("Soubor „\(url.lastPathComponent)“ neobsahuje kalibraci z Externity.")
+            }
+            _ = try startRecord(display)
+            do { try await apply(calibration, to: display) }
+            catch is Administrator.Cancelled {
+                try await settle(display)
+                throw Administrator.Cancelled()
+            }
+        }
+    }
+
+    private static let fileType = UTType(filenameExtension: "icc")!
+
+    /// Remembers the state before the first change, and marks the display as being in between.
+    private func startRecord(_ display: Display) throws -> CalibrationRecord {
+        var record = try records[display.id] ?? CalibrationRecord(
+            originalLuminance: LuminanceOverride.luminance(in: overrideFile(display)),
+            originalProfile: ProfileAssignment.current(for: display)
+        )
+        record.isUnfinished = true
+        try update(display, record)
+        return record
+    }
+
+    private func apply(_ calibration: Calibration, to display: Display) async throws {
+        let display = try await setLuminance(calibration.peakNits, for: display)
+        try installProfile(name: calibration.name, saturation: calibration.saturation, for: display)
+        var record = records[display.id]!
+        record.calibration = calibration
+        record.isUnfinished = false
+        try update(display, record)
+        message = "Kalibrace „\(calibration.name)“ je uložená a aktivní."
+    }
+
+    // MARK: Undoing
 
     /// True after a crash or a cancelled password prompt left a half-finished calibration behind.
     func needsCleanup(_ display: Display) -> Bool {

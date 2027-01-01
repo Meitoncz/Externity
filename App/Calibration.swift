@@ -1,12 +1,5 @@
 import Foundation
 
-struct Calibration: Codable, Equatable {
-    var name: String
-    var saturation: Double
-    var peakNits: Double
-    var date: Date
-}
-
 /// What the display looked like before Externity, plus what Externity has done to it since.
 /// Written before the first change, so an interrupted calibration can always be undone.
 struct CalibrationRecord: Codable, Equatable {
@@ -42,10 +35,13 @@ enum CalibrationStore {
         try FileManager.default.removeItem(at: url(display))
     }
 
+    static func baseProfile() throws -> Data {
+        try Data(contentsOf: URL(filePath: "/System/Library/ColorSync/Profiles/Display P3.icc"))
+    }
+
     /// Every profile gets its own file name, because macOS keeps using a cached copy of an overwritten one.
     static func writeProfile(name: String, saturation: Double) throws -> URL {
-        let base = try Data(contentsOf: URL(filePath: "/System/Library/ColorSync/Profiles/Display P3.icc"))
-        let data = try SaturationProfile.make(from: base, name: name, saturation: saturation)
+        let data = try SaturationProfile.make(from: baseProfile(), name: name, saturation: saturation)
         try FileManager.default.createDirectory(at: profiles, withIntermediateDirectories: true)
         let file = profiles.appending(path: "Externity-\(UUID().uuidString).icc")
         try data.write(to: file, options: .atomic)

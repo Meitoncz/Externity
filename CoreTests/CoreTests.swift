@@ -58,6 +58,24 @@ private let displayP3 = try! Data(contentsOf: URL(fileURLWithPath: "/System/Libr
     }
 }
 
+@Test func exportedCalibrationIsAValidProfileAndImportsUnchanged() throws {
+    let calibration = Calibration(name: "Obývák – večer", saturation: 0.02, peakNits: 2600, date: Date(timeIntervalSinceReferenceDate: 820_534_246.7))
+    let data = try CalibrationFile.encode(calibration, base: displayP3)
+    let profile = try #require(ColorSyncProfileCreate(data as CFData, nil)?.takeRetainedValue())
+    #expect(ColorSyncProfileVerify(profile, nil, nil))
+    #expect(ColorSyncProfileCopyDescriptionString(profile)?.takeRetainedValue() as String? == calibration.name)
+    #expect(try CalibrationFile.decode(data) == calibration)
+}
+
+@Test func filesWithoutAUsableCalibrationAreRejected() throws {
+    #expect(throws: CalibrationFile.Failure.self) { try CalibrationFile.decode(displayP3) }
+    #expect(throws: CalibrationFile.Failure.self) { try CalibrationFile.decode(Data("garbage".utf8)) }
+    for (saturation, nits) in [(0.0, 1e9), (0.0, 1.0), (0.9, 2600.0)] {
+        let data = try CalibrationFile.encode(Calibration(name: "X", saturation: saturation, peakNits: nits, date: .now), base: displayP3)
+        #expect(throws: CalibrationFile.Failure.self) { try CalibrationFile.decode(data) }
+    }
+}
+
 private func response(_ values: [String: Any], failed: [String] = []) -> Data {
     let results = values.map { ["feature": $0.key, "status": "succeeded", "value": $0.value] as [String: Any] }
         + failed.map { ["feature": $0, "status": "failed"] }
