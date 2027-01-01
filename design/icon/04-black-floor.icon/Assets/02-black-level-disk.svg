@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="pigment" gradientUnits="userSpaceOnUse" x1="243" y1="339" x2="547" y2="808"><stop offset="0.000" stop-color="#934679"/><stop offset="0.500" stop-color="#60265D"/><stop offset="1.000" stop-color="#37264E"/></linearGradient>
+  </defs>
+  <g fill="url(#pigment)">
+    <circle cx="475" cy="544" r="283"/>
+  </g>
+</svg>

@@ -1,0 +1,52 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		E00000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Externity.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E00000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		E00000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = Core; sourceTree = "<group>"; };
+		E00000000000000000000004 = {isa = PBXGroup; children = (E00000000000000000000002, E00000000000000000000003, E00000000000000000000005); sourceTree = "<group>"; };
+		E00000000000000000000005 = {isa = PBXGroup; children = (E00000000000000000000001); name = Products; sourceTree = "<group>"; };
+		E00000000000000000000006 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E00000000000000000000007 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E00000000000000000000008 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E00000000000000000000009 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E0000000000000000000000E;
+			buildPhases = (E00000000000000000000006, E00000000000000000000007, E00000000000000000000008);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (E00000000000000000000002, E00000000000000000000003);
+			name = Externity;
+			productName = Externity;
+			productReference = E00000000000000000000001;
+			productType = "com.apple.product-type.application";
+		};
+		E0000000000000000000000A = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2730; };
+			buildConfigurationList = E0000000000000000000000D;
+			developmentRegion = cs;
+			hasScannedForEncodings = 0;
+			knownRegions = (cs, Base);
+			mainGroup = E00000000000000000000004;
+			productRefGroup = E00000000000000000000005;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (E00000000000000000000009);
+		};
+		E0000000000000000000000B = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+			CLANG_ENABLE_MODULES = YES; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_TESTABILITY = YES; MACOSX_DEPLOYMENT_TARGET = 26.0; ONLY_ACTIVE_ARCH = YES; SDKROOT = macosx; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+		E0000000000000000000000C = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+			CLANG_ENABLE_MODULES = YES; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; MACOSX_DEPLOYMENT_TARGET = 26.0; SDKROOT = macosx; SWIFT_COMPILATION_MODE = wholemodule; }; };
+		E0000000000000000000000D = {isa = XCConfigurationList; buildConfigurations = (E0000000000000000000000B, E0000000000000000000000C); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		E0000000000000000000000E = {isa = XCConfigurationList; buildConfigurations = (E0000000000000000000000F, E00000000000000000000010); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		E0000000000000000000000F = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+			ARCHS = arm64; ASSETCATALOG_COMPILER_APPICON_NAME = Externity; CODE_SIGN_IDENTITY = "Apple Development"; CODE_SIGN_STYLE = Manual; DEVELOPMENT_TEAM = 5T7ZKH8N7Y; ENABLE_HARDENED_RUNTIME = YES; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; MARKETING_VERSION = 0.1; CURRENT_PROJECT_VERSION = 1; PRODUCT_BUNDLE_IDENTIFIER = cz.meiton.Externity; PRODUCT_NAME = Externity; SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor; SWIFT_VERSION = 6.0; }; };
+		E00000000000000000000010 = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+			ARCHS = arm64; ASSETCATALOG_COMPILER_APPICON_NAME = Externity; CODE_SIGN_IDENTITY = "Apple Development"; CODE_SIGN_STYLE = Manual; DEVELOPMENT_TEAM = 5T7ZKH8N7Y; ENABLE_HARDENED_RUNTIME = YES; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities"; MARKETING_VERSION = 0.1; CURRENT_PROJECT_VERSION = 1; PRODUCT_BUNDLE_IDENTIFIER = cz.meiton.Externity; PRODUCT_NAME = Externity; SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor; SWIFT_VERSION = 6.0; }; };
+	};
+	rootObject = E0000000000000000000000A;
+}

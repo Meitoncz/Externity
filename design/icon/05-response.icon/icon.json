@@ -1,0 +1,104 @@
+{
+  "features": [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.08235,0.24706,0.38824,1.00000",
+          "extended-srgb:0.06275,0.12157,0.26275,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.21,
+            "y": 0.05
+          },
+          "stop": {
+            "x": 0.78,
+            "y": 0.96
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.06275,0.16471,0.28235,1.00000",
+          "extended-srgb:0.04314,0.09020,0.17647,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.21,
+            "y": 0.05
+          },
+          "stop": {
+            "x": 0.78,
+            "y": 0.96
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Peak mark",
+      "layers": [
+        {
+          "name": "Peak mark",
+          "image-name": "02-peak-mark.svg",
+          "glass": true
+        }
+      ],
+      "lighting": "individual",
+      "specular": true,
+      "specular-highlight-placement": "inside",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.16,
+        "depth": 0.25
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.24
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Tone ramp",
+      "layers": [
+        {
+          "name": "Tone ramp",
+          "image-name": "01-tone-ramp.svg",
+          "glass": true
+        }
+      ],
+      "lighting": "individual",
+      "specular": true,
+      "specular-highlight-placement": "inside",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.16,
+        "depth": 0.25
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.24
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

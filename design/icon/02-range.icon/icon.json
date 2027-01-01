@@ -1,0 +1,130 @@
+{
+  "features": [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.38824,0.14510,0.24706,1.00000",
+          "extended-srgb:0.20784,0.08627,0.17255,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.21,
+            "y": 0.05
+          },
+          "stop": {
+            "x": 0.78,
+            "y": 0.96
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.22745,0.11373,0.20000,1.00000",
+          "extended-srgb:0.12941,0.07059,0.13333,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.21,
+            "y": 0.05
+          },
+          "stop": {
+            "x": 0.78,
+            "y": 0.96
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Shadows",
+      "layers": [
+        {
+          "name": "Shadows",
+          "image-name": "03-shadows.svg",
+          "glass": true
+        }
+      ],
+      "lighting": "individual",
+      "specular": true,
+      "specular-highlight-placement": "inside",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.16,
+        "depth": 0.25
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.24
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Midtones",
+      "layers": [
+        {
+          "name": "Midtones",
+          "image-name": "02-midtones.svg",
+          "glass": true
+        }
+      ],
+      "lighting": "individual",
+      "specular": true,
+      "specular-highlight-placement": "inside",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.16,
+        "depth": 0.25
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.24
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Peak",
+      "layers": [
+        {
+          "name": "Peak",
+          "image-name": "01-peak.svg",
+          "glass": true
+        }
+      ],
+      "lighting": "individual",
+      "specular": true,
+      "specular-highlight-placement": "inside",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.16,
+        "depth": 0.25
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.24
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

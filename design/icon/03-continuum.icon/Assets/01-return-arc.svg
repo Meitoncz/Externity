@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="pigment" gradientUnits="userSpaceOnUse" x1="304" y1="308" x2="688" y2="675"><stop offset="0.000" stop-color="#6F7CC6"/><stop offset="0.500" stop-color="#A5B6FF"/><stop offset="1.000" stop-color="#7083F4"/></linearGradient>
+  </defs>
+  <g fill="url(#pigment)">
+    <path fill-rule="evenodd" d="M192 528 C248 403 359 355 457 397 C510 419 557 459 610 489 C672 523 729 493 749 443 C763 403 746 375 714 360 C777 335 817 380 819 427 C820 502 770 576 703 590 C601 612 525 540 444 510 C390 490 334 494 305 539 C275 587 295 640 329 656 C279 697 222 680 193 637 C173 607 174 570 192 528 Z"/>
+  </g>
+</svg>

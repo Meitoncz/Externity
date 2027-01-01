@@ -1,0 +1,269 @@
+import AppKit
+import Observation
+
+@Observable
+final class AppModel {
+    /// High enough to find the real limit of a display that reports too little.
+    static let unlockedNits = 4000.0
+
+    private(set) var displays: [Display] = []
+    private(set) var records: [String: CalibrationRecord] = [:]
+    private(set) var busy: String?
+    /// Things that currently distort the calibration, by display.
+    private(set) var interference: [String: [String]] = [:]
+    var selection: String?
+    var message: String?
+
+    @ObservationIgnored private var window: CalibrationWindow?
+
+    init() {
+        refresh()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
+    }
+
+    var selected: Display? { displays.first { $0.id == selection } }
+
+    func refresh() {
+        displays = Display.external()
+        if selected == nil { selection = displays.first?.id }
+        for display in displays {
+            do { records[display.id] = try CalibrationStore.load(display.id) }
+            catch { message = "Uložený záznam pro \(display.name) nejde přečíst: \(error.localizedDescription)" }
+        }
+    }
+
+    // MARK: Interference
+
+    /// Runs as long as the calling view exists, so problems appear and disappear as they happen.
+    func watchInterference() async {
+        while !Task.isCancelled {
+            for display in displays {
+                let found = await findInterference(display)
+                if interference[display.id] != found { interference[display.id] = found }
+            }
+            try? await Task.sleep(for: .seconds(3))
+        }
+    }
+
+    private func findInterference(_ display: Display) async -> [String] {
+        var found: [String] = []
+        if BetterDisplay.isRunning {
+            if let state = await BetterDisplay.state(for: display) {
+                if !state.activeAdjustments.isEmpty {
+                    found.append("BetterDisplay teď mění obraz (\(state.activeAdjustments.formatted(.list(type: .and).locale(Locale(identifier: "cs"))))). Vrať to v něm na výchozí hodnoty, jinak bude kalibrace nepřesná.")
+                }
+                if state.protectsProfile {
+                    found.append("BetterDisplay má zapnutou ochranu HDR profilu a vrátil by zpátky sytost nastavenou v Externity.")
+                }
+            } else {
+                found.append("BetterDisplay běží, ale neodpovídá, takže nejde ověřit, jestli mění obraz. Zapni v něm přístup přes CLI v části Integration & AI.")
+            }
+            if BetterDisplay.managesOverride(for: display) {
+                found.append("BetterDisplay má pro tento model zapnuté systémové úpravy. Když v něm použiješ Apply, může přepsat jas z Externity.")
+            }
+        }
+        if found.isEmpty, !display.hasNeutralGammaTable {
+            found.append("Jiná aplikace upravuje barvy displeje, takže macOS ořezává HDR. Před kalibrací její úpravy vypni.")
+        }
+        // A saved calibration has to stay in place; during calibration the values change on purpose.
+        if window == nil, busy == nil, let record = records[display.id], !record.isUnfinished {
+            let luminance = try? LuminanceOverride.luminance(in: overrideFile(display))
+            if luminance != record.writtenLuminance {
+                found.append("Jas uložený z Externity někdo změnil. Obnovíš ho novou kalibrací.")
+            }
+            if ProfileAssignment.current(for: display) != record.profile ?? record.originalProfile {
+                found.append("Displej používá jiný barevný profil, než uložila Externity.")
+            }
+        }
+        return found
+    }
+
+    // MARK: Calibration
+
+    func begin(_ display: Display) {
+        perform {
+            var record = try records[display.id] ?? CalibrationRecord(
+                originalLuminance: LuminanceOverride.luminance(in: overrideFile(display)),
+                originalProfile: ProfileAssignment.current(for: display)
+            )
+            record.isUnfinished = true
+            try update(display, record)
+            // Brightness is measured with the original colors, also when recalibrating.
+            try ProfileAssignment.assign(record.originalProfile, to: display)
+            open(CalibrationSession(display: display, previous: records[display.id]?.calibration))
+        }
+    }
+
+    /// Activates the chosen saturation for the final before/after comparison.
+    func applyProfile(_ session: CalibrationSession) {
+        perform { try installProfile(name: session.name, saturation: session.saturation, for: session.display) }
+    }
+
+    func showOriginalProfile(_ original: Bool, _ session: CalibrationSession) {
+        guard let record = records[session.display.id] else { return }
+        perform { try ProfileAssignment.assign(original ? record.originalProfile : record.profile ?? record.originalProfile, to: session.display) }
+    }
+
+    /// Temporarily raises the limit so the pattern can go past what the display reports.
+    func unlock(_ session: CalibrationSession) {
+        closeWindow()
+        run("Odemykám vyšší jas…") { [self] in
+            do {
+                let display = try await setLuminance(Self.unlockedNits, for: session.display)
+                open(session.moved(to: display))
+            } catch is Administrator.Cancelled {
+                open(session)
+            }
+        }
+    }
+
+    func cancel(_ session: CalibrationSession) {
+        closeWindow()
+        if let original = session.originalBrightness { DisplayBrightness.set(original, on: session.display) }
+        run("Vracím předchozí stav…") { [self] in try await settle(session.display) }
+    }
+
+    func save(_ session: CalibrationSession) {
+        closeWindow()
+        run("Ukládám kalibraci…") { [self] in
+            let calibration = session.result
+            let display: Display
+            do {
+                display = try await setLuminance(calibration.peakNits, for: session.display)
+            } catch is Administrator.Cancelled {
+                open(session)
+                return
+            }
+            try installProfile(name: calibration.name, saturation: calibration.saturation, for: display)
+            var record = records[display.id]!
+            record.calibration = calibration
+            record.isUnfinished = false
+            try update(display, record)
+            message = "Kalibrace „\(calibration.name)“ je uložená a aktivní."
+        }
+    }
+
+    /// True after a crash or a cancelled password prompt left a half-finished calibration behind.
+    func needsCleanup(_ display: Display) -> Bool {
+        window == nil && busy == nil && records[display.id]?.isUnfinished == true
+    }
+
+    func cleanUp(_ display: Display) { run("Vracím předchozí stav…") { [self] in try await settle(display) } }
+
+    func restore(_ display: Display) {
+        run("Vracím původní nastavení…") { [self] in
+            guard var record = records[display.id] else { return }
+            record.calibration = nil
+            record.isUnfinished = true
+            try update(display, record)
+            try await settle(display)
+            message = "Displej má zase původní nastavení."
+        }
+    }
+
+    // MARK: Changes to the system
+
+    /// Brings the display to its saved calibration, or to its original state when there is none.
+    private func settle(_ display: Display) async throws {
+        guard let record = records[display.id] else { return }
+        if let calibration = record.calibration {
+            try installProfile(name: calibration.name, saturation: calibration.saturation, for: display)
+        } else {
+            try installProfile(name: "", saturation: 0, for: display)
+        }
+        var display = display
+        if record.writtenLuminance != record.settledLuminance {
+            display = try await setLuminance(record.settledLuminance, for: display)
+        }
+        if record.calibration == nil {
+            try CalibrationStore.remove(display.id)
+            records[display.id] = nil
+        } else if var settled = records[display.id] {
+            settled.isUnfinished = false
+            try update(display, settled)
+        }
+    }
+
+    private func installProfile(name: String, saturation: Double, for display: Display) throws {
+        var record = records[display.id]!
+        let old = record.profile
+        record.profile = saturation > 0 ? try CalibrationStore.writeProfile(name: name, saturation: saturation) : nil
+        try ProfileAssignment.assign(record.profile ?? record.originalProfile, to: display)
+        try update(display, record)
+        if let old { try? FileManager.default.removeItem(at: old) }
+    }
+
+    /// Passing `nil` puts the original value back.
+    private func setLuminance(_ nits: Double?, for display: Display) async throws -> Display {
+        var record = records[display.id]!
+        guard record.writtenLuminance != nits else { return display }
+        let file = try overrideFile(display)
+        let change = if let nits { try display.override.setting(nits, in: file) }
+        else { try display.override.restoring(record.originalLuminance, in: file) }
+        try Administrator.run(display.override.command(for: change), reason: "Externity chce upravit maximální jas displeje \(display.name).")
+        record.writtenLuminance = nits
+        try update(display, record)
+
+        let before = display.peakNits
+        guard DisplayConnection.reload(display) else {
+            throw UserFacingError("Hodnota je zapsaná, ale displej nejde znovu načíst. Odpoj ho a znovu připoj.")
+        }
+        let target = nits ?? record.originalLuminance
+        for _ in 0..<80 {
+            try await Task.sleep(for: .milliseconds(250))
+            guard let current = Display.external().first(where: { $0.id == display.id }), current.supportsHDR else { continue }
+            let reached = target.map { abs(current.peakNits - $0) < max(1, $0 * 0.01) } ?? (abs(current.peakNits - before) > 1)
+            if reached {
+                refresh()
+                return current
+            }
+        }
+        refresh()
+        // Without a target the display may simply report the same value as before.
+        if target == nil, let current = displays.first(where: { $0.id == display.id }) { return current }
+        throw UserFacingError("Hodnota je zapsaná, ale macOS ji zatím nepřevzal. Odpoj displej a znovu ho připoj, případně restartuj Mac.")
+    }
+
+    private func overrideFile(_ display: Display) throws -> Data? {
+        let path = display.override.path
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        return try Data(contentsOf: URL(filePath: path))
+    }
+
+    private func update(_ display: Display, _ record: CalibrationRecord) throws {
+        try CalibrationStore.save(record, for: display.id)
+        records[display.id] = record
+    }
+
+    // MARK: Plumbing
+
+    private func open(_ session: CalibrationSession) {
+        guard let screen = session.display.screen else {
+            message = "Displej \(session.display.name) není připojený."
+            return
+        }
+        window = CalibrationWindow(model: self, session: session, screen: screen)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func closeWindow() {
+        window?.orderOut(nil)
+        window = nil
+    }
+
+    private func perform(_ work: () throws -> Void) {
+        do { try work() } catch { message = error.localizedDescription }
+    }
+
+    private func run(_ title: String, _ work: @escaping () async throws -> Void) {
+        busy = title
+        Task {
+            do { try await work() }
+            catch is Administrator.Cancelled { message = "Zadání hesla bylo zrušeno, jas displeje se nezměnil." }
+            catch { message = error.localizedDescription }
+            busy = nil
+        }
+    }
+}
